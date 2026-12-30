@@ -120,7 +120,7 @@ def main():
     if not key:
         print('@flight-run connect failed error="Missing FRED secret"', flush=True)
         raise SystemExit(1)
-    con = duckdb.connect("md:terminal?attach_mode=single")
+    con = duckdb.connect(os.environ.get("TERMINAL_DB") or "md:terminal?attach_mode=single")
     con.execute("SET TimeZone='UTC'")
     series = con.execute("SELECT series_id,provider_series_id,frequency FROM reference.series_catalog WHERE provider_id='fred' AND enabled ORDER BY series_id").fetchall()
     selected = os.environ.get("ONLY_SERIES", "")

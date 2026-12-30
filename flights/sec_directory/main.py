@@ -19,7 +19,7 @@ def fetch(url, agent="Investment Analytics Research"):
     raise RuntimeError("Fetch failed")
 
 def db():
-    con=duckdb.connect("md:terminal?attach_mode=single")
+    con=duckdb.connect(os.environ.get("TERMINAL_DB") or "md:terminal?attach_mode=single")
     con.execute("SET TimeZone='UTC'")
     return con
 

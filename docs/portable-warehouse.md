@@ -1,0 +1,39 @@
+# Portable warehouse and manual GitHub Actions
+
+GitHub is the code/job layer, never a market-data repository. This public repository must not contain databases, raw provider responses, portfolio data or credentials, including in Actions logs, caches, artifacts or releases. The workflow is manual-only; no paid data, IBKR auth or schedule is enabled. Before enabling any provider, check entitlement and private-storage terms.
+
+## Start locally (no additional cloud accounts)
+
+Use Python 3.12 and the checked-in DuckDB version:
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r flights/fred/requirements.txt
+python scripts/portable_runner.py validate
+```
+The validation builds a disposable empty warehouse from the SQL migrations. It does not recreate live reference state or provider data. For the real warehouse, preserve the existing populated database; do not run init on the historical warehouse. Once the existing database is privately copied to data/terminal.duckdb, run:
+```sh
+python scripts/portable_runner.py check --db data/terminal.duckdb
+python scripts/portable_runner.py curves --db data/terminal.duckdb
+```
+Set provider credentials securely in your local environment when needed (FRED_API_KEY, SEC_USER_AGENT, EODHD_API_KEY). The prices job defaults to five pilot ETFs; set SYMBOLS locally to another allowed batch if needed. Never paste tokens into a shell command that gets saved in history. Keep independent, encrypted private backups. Local jobs must not overlap.
+
+## GitHub Actions with private R2
+
+1. Create your own Cloudflare R2 account/subscription and a dedicated private Standard bucket, with public access disabled. Confirm that provider license and organization export permissions allow the copy.
+2. Obtain a verified local copy of the existing MotherDuck terminal warehouse (see migration plan below). Upload it privately to the precise object key terminal/current.duckdb. Do not upload it to GitHub.
+3. Create an R2 object read/write token scoped to this bucket only. In the repository Settings > Secrets and variables > Actions > New repository secret, enter R2_ENDPOINT (HTTPS S3 endpoint), R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY. Add FRED_API_KEY, SEC_USER_AGENT, EODHD_API_KEY for the chosen jobs; the SEC agent must include an actual contact email.
+4. In Actions > Terminal ingestion (manual), run job validate first (no secrets), then curves with backend r2. Confirm restore, pipeline and private publish all pass. Each provider run downloads the current snapshot, validates the existing warehouse, executes only the selected job, and retains one previous snapshot on success. Missing source snapshot, invalid schemas, out-of-date migrations, failed jobs, and excessive snapshot size fail closed. Only one writer; do not overwrite the bucket outside the workflow while jobs run.
+5. Keep public access off. Stay within 10 GB/month R2 Standard allowance; two snapshots are guarded at 4 GB each, but other objects, temporary multipart uploads, previous usage or requests may incur charges. Consider a separate private offline checkpoint and abort-incomplete-multipart lifecycle rule. A failed backup/publish should be checked before a retry; a prior snapshot remains available. R2 is not the query engine.
+
+## Direct MotherDuck mode
+
+If the current organization still allows writes under its plan, use a short-expiry/scoped MotherDuck access token in MOTHERDUCK_TOKEN and select backend motherduck after confirming which org and database the token will reach. Use the least privileges possible. This avoids native Flight scheduling but not MotherDuck database compute limits. Do not run Flights and Actions concurrently. The checked-in Flight sources now accept TERMINAL_DB; deployed Flights were not modified.
+
+## Migration in either direction
+
+Use a trusted local DuckDB client with authorized access to the source database, not the public Actions workflow. Confirm the source organization permits export. Freeze writes during the copy. DuckDB supports COPY FROM DATABASE source TO destination for attached databases (including data and schema). Attach the MotherDuck source and a fresh local file with distinct aliases; copy; compare all base-table counts, schema, primary keys, views, macros, watermarks and raw archive hashes. Verify the five main fact-table counts and sample analytical queries before switching any writers. If the direct copy is unsupported by the connected client, use a private export/import with equivalent DDL verification. Leave the original database untouched. No tokens or data should go into GitHub. When a personal MotherDuck organization is ready, reverse the process into a new empty database, verify and only then switch workflow target and credentials.
+
+## Once storage is verified
+
+Proposed: FRED/curves business days, ALFRED weekly or according to release cadence, SEC directory weekly, SEC facts weekly/filing season, EODHD daily with quota-aware symbol batches. Validate freshness, provider limits, retry/alert logic and runtime before enabling a schedule. GitHub scheduled jobs are best-effort and public-repository schedules can be disabled after 60 days of inactivity. IBKR live data needs its own continuously authenticated local or server process. Databento is deliberately not scheduled or exposed in this workflow.
