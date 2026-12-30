@@ -53,6 +53,8 @@ def failure(con,rid,exc):
     msg=str(exc) if type(exc) is RuntimeError and str(exc).startswith("HTTP ") else type(exc).__name__
     con.execute("UPDATE ops.ingestion_runs SET status='failed',finished_at=now(),error_message=? WHERE run_id=?",[msg,rid])
     print("Failed",msg,flush=True)
+    if type(exc).__name__ in ("BinderException","CatalogException","ParserException","ConversionException"):
+        print("SQL diagnostic:",str(exc)[:1200],flush=True)
 
 def num(x):
     if x is None or str(x).strip().upper() in ("","NA","N/A",".","NULL"): return None
@@ -84,7 +86,7 @@ def ingest(con,agent,cik):
         con.execute("BEGIN")
         try:
             archive(con,rid,"sec",cik,url,body)
-            con.execute("INSERT INTO reference.sec_issuers(cik,issuer_id,name) VALUES (?,md5(?)::UUID,?) ON CONFLICT DO UPDATE SET name=excluded.name,updated_at=now()",[cik,"sec:cik:"+cik,p["entityName"]])
+            con.execute("INSERT INTO reference.sec_issuers(cik,issuer_id,name) VALUES (?,md5(?)::UUID,?) ON CONFLICT (cik) DO UPDATE SET name=excluded.name,updated_at=now()",[cik,"sec:cik:"+cik,p["entityName"]])
             con.execute("INSERT INTO market.sec_xbrl_facts("+",".join(cols)+",run_id) SELECT *,?::UUID FROM sec_stage ON CONFLICT DO NOTHING",[rid])
             finish(con,rid,len(rows));con.execute("COMMIT")
         except Exception: con.execute("ROLLBACK");raise
