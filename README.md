@@ -3,7 +3,7 @@
 Cross-asset research infrastructure: market data, macroeconomics, rates, credit, FX and equities. The warehouse and credentials are private; this repository contains only source code and documentation.
 
 ## Architecture
-MotherDuck (warehouse), Python (provider ingestion), MotherDuck Flights (scheduled jobs), SQL (analytics). Interactive Brokers will be used for live quotes and account integration; no broker connection yet.
+Private R2 snapshots / local DuckDB (warehouse), Python (provider ingestion), GitHub Actions (scheduled jobs), SQL (analytics). Original MotherDuck warehouse remains available for eventual migration. Interactive Brokers will be used for live quotes and account integration; no broker connection yet.
 
 ## Current pipeline
 `flights/fred/main.py` loads the configured FRED catalog. Full backfill on first run, overlapping refresh thereafter (120 days daily, five years slower data), full refresh on the first day of each month. Latest snapshots only, NOT historical ALFRED vintage reconstruction. The captured snapshot date is not the actual original release date. Missing values remain null; raw responses stay in the private database. The warehouse's ingestion_runs rows_written field counts processed rows, not net additions. Review provider and underlying dataset terms before using or redistributing data.
@@ -18,4 +18,8 @@ For reproducibility, configure the Flight with `ONLY_SERIES=""` and `FULL_BACKFI
 
 ## Portable warehouse / GitHub Actions
 
-The ingestion code can target local DuckDB via `TERMINAL_DB` or the original MotherDuck connection. A manual-only Actions workflow supports a secret-free schema validation, private R2 snapshot storage or an authorized direct MotherDuck connection. No database is published to GitHub and no automatic schedule has been enabled. See [the portable warehouse runbook](docs/portable-warehouse.md) for setup, migration and storage safeguards.
+The ingestion code can target local DuckDB via `TERMINAL_DB` or the original MotherDuck connection. An Actions workflow supports a secret-free schema validation, private R2 snapshot storage or an authorized direct MotherDuck connection. No database is published to GitHub. Scheduled refresh is configured separately. See [the portable warehouse runbook](docs/portable-warehouse.md) for setup, migration and storage safeguards.
+
+## Research interface
+
+The private local Streamlit terminal reads a verified R2 DuckDB snapshot. See [research interface setup and roadmap](docs/research-interface.md). The public repository contains only code, synthetic tests and documentation.
