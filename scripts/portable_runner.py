@@ -72,7 +72,7 @@ def run(db, job):
     env.update(defaults)
     # Traditional local invocation may set explicitly supported selectors.
     allowed = {"fred": ("ONLY_SERIES", "FULL_BACKFILL"), "alfred": ("ONLY_SERIES",),
-               "sec": ("ONLY_CIK",), "prices": ("SYMBOLS",), "curves": ("MODE",)}
+               "sec": ("ONLY_CIK",), "prices": ("SYMBOLS", "EODHD_MAX_ATTEMPTS"), "curves": ("MODE",)}
     for k in allowed.get(job, ()):
         if k in os.environ:
             env[k] = os.environ[k]

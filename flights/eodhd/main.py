@@ -6,15 +6,16 @@ from urllib.parse import urlencode
 import duckdb
 
 def fetch(url, agent="Investment Analytics Research"):
-    for attempt in range(4):
+    attempts = min(4, max(1, int(os.environ.get("EODHD_MAX_ATTEMPTS", "4"))))
+    for attempt in range(attempts):
         try:
             with urlopen(Request(url, headers={"User-Agent":agent}), timeout=90) as r:
                 return r.read()
         except HTTPError as e:
-            if e.code not in (429,500,502,503,504) or attempt==3:
+            if e.code not in (429,500,502,503,504) or attempt==attempts-1:
                 raise RuntimeError("HTTP "+str(e.code)) from None
         except (URLError,TimeoutError):
-            if attempt==3: raise RuntimeError("Network failure") from None
+            if attempt==attempts-1: raise RuntimeError("Network failure") from None
         time.sleep(2**attempt)
     raise RuntimeError("Fetch failed")
 
