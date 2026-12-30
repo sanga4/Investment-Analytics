@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS reference.sec_ticker_directory(cik VARCHAR,symbol VARCHAR,name VARCHAR NOT NULL,run_id UUID,updated_at TIMESTAMPTZ DEFAULT now(),PRIMARY KEY(cik,symbol)); INSERT INTO ops.schema_migrations(version) VALUES ('009_sec_directory') ON CONFLICT DO NOTHING;
